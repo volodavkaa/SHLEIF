@@ -1,3 +1,8 @@
+# 0.2.3 beta
+
+- Renamed the mod to Swordwake - Dynamic Sword Trails.
+- Standardized the MCM on English and added a refresh for the old menu name in existing saves.
+
 # 0.2.2 beta
 
 - Filter repeated attack annotations by event type so a duplicated swing notification cannot start a second trail in the same stroke.

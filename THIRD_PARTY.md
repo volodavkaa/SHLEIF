@@ -1,6 +1,6 @@
 # Third-party source
 
-These are the revisions used to build 0.2.2. `tools/configure.ps1` pins the repositories and selects the CommonLibSSE-NG overlay port for commonlib-shared. The separate release source ZIP includes the build inputs from these repositories under `third-party/` and the vcpkg source downloads under `third-party/downloads/`. See `SOURCE-SHA256SUMS.txt` within that ZIP for individual file hashes.
+These are the revisions used to build Swordwake. `tools/configure.ps1` pins the repositories and selects the CommonLibSSE-NG overlay port for commonlib-shared. The separate release source ZIP includes the build inputs from these repositories under `third-party/` and the vcpkg source downloads under `third-party/downloads/`. See `SOURCE-SHA256SUMS.txt` within that ZIP for individual file hashes.
 
 | Component | Upstream revision or version |
 | --- | --- |

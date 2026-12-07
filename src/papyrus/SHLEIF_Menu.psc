@@ -4,7 +4,24 @@ Int effectOption
 String[] styles
 
 Event OnConfigInit()
-    ModName = "SHLEIF"
+    ModName = MenuTitle()
+EndEvent
+
+String Function MenuTitle()
+    Return "Swordwake"
+EndFunction
+
+Event OnConfigManagerReady(String eventName, String argument, Float number, Form sender)
+    SKI_ConfigManager manager = sender as SKI_ConfigManager
+    If manager && ModName != MenuTitle()
+        ; SkyUI caches the registered name in older saves. Refresh only our entry.
+        If manager.UnregisterMod(Self) == -2
+            Return
+        EndIf
+        ModName = MenuTitle()
+        Parent.OnConfigManagerReset(eventName, argument, number, sender)
+    EndIf
+    Parent.OnConfigManagerReady(eventName, argument, number, sender)
 EndEvent
 
 GlobalVariable Function EffectSetting()

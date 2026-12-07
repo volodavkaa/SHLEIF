@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(SHLEIF VERSION 0.2.2 LANGUAGES CXX)
+project(SHLEIF VERSION 0.2.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,7 +21,7 @@ if(SHLEIF_BUILD_PLUGIN)
     set(ENABLE_SKYRIM_VR OFF CACHE BOOL "Build for Skyrim VR" FORCE)
     add_subdirectory("${SHLEIF_DEPS}/CommonLibSSE-NG" CommonLib EXCLUDE_FROM_ALL)
     include("${SHLEIF_DEPS}/CommonLibSSE-NG/cmake/CommonLibSSE.cmake")
-    add_commonlibsse_plugin(SHLEIF AUTHOR SHLEIF
+    add_commonlibsse_plugin(SHLEIF NAME Swordwake AUTHOR SHLEIF
         COMPATIBLE_RUNTIMES "1.5.97.0" "1.6.1170.0" "1.6.1179.0" "1.7.104.0"
         SOURCES src/Plugin.cpp src/PrecisionTrails.cpp)
     add_subdirectory("${SHLEIF_DEPS}/minhook" minhook EXCLUDE_FROM_ALL)
