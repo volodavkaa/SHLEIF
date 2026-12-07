@@ -1,3 +1,8 @@
+# 0.2.4 beta
+
+- Keep the same trail through collider changes and early combo wind-up notifications.
+- Hold the existing arc during short hit stops and transient blade reversals. Sustained recovery still ends sampling and lets the arc fade.
+
 # 0.2.3 beta
 
 - Renamed the mod to Swordwake - Dynamic Sword Trails.

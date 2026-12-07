@@ -1,4 +1,4 @@
-Swordwake - Dynamic Sword Trails 0.2.3 beta
+Swordwake - Dynamic Sword Trails 0.2.4 beta
 
 SHLEIF contributors distribute the program code and build scripts under the GNU
 General Public License, version 3 or any later version, with the permissions in
@@ -8,7 +8,7 @@ Source and build instructions
 https://github.com/volodavkaa/SHLEIF
 
 Corresponding source, including sources and patches for the linked libraries
-https://github.com/volodavkaa/SHLEIF/releases/download/v0.2.3/Swordwake-0.2.3-source.zip
+https://github.com/volodavkaa/SHLEIF/releases/download/v0.2.4/Swordwake-0.2.4-source.zip
 
 CommonLibSSE-NG and its contributors provide the Skyrim and SKSE interfaces.
 The accompanying notices credit the authors of the libraries used by the plugin.

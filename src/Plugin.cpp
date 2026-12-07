@@ -442,9 +442,14 @@ namespace
             const auto localTip = blade ? std::optional{AsPoint(root->world.Invert() * AsNiPoint(blade->tip))} : std::nullopt;
             const float length = blade ? std::sqrt(shleif::DistanceSquared(blade->tip, blade->inner)) : 0.f;
             auto motion = shleif::SweepStep::sample;
+            if (frame.strikeBegan) sweep_ = {};
             if (frame.checkMotion && localTip && previousLocalTip_) {
-                motion = sweep_.Advance(*previousLocalTip_, *localTip, length / root->world.scale, delta);
-                if (motion == shleif::SweepStep::release) attacks_.ReleaseMotion();
+                motion = sweep_.Advance(*previousLocalTip_, *localTip, length / root->world.scale, delta, stroke.power);
+                if (motion == shleif::SweepStep::release) {
+                    attacks_.ReleaseMotion();
+                    SKSE::log::debug("Blade motion ended sword trail #{} (state {}, markers {:#x})",
+                        stroke.serial, static_cast<int>(state), markers);
+                }
             }
             if (blade && frame.sample && motion == shleif::SweepStep::sample) {
                 const auto& effect = shleif::Profile(style_);

@@ -8,8 +8,8 @@ int main()
 {
     using namespace shleif;
     using Phase = AttackPhase;
-    assert(GraphMarker("Collision_Remove.node(WEAPON)", "") == attackEnd);
-    assert(GraphMarker("collision_Remove", "ID(1)|NODE(Weapon)") == attackEnd);
+    assert(GraphMarker("Collision_Remove.node(WEAPON)", "") == 0);
+    assert(GraphMarker("collision_Remove", "ID(1)|NODE(Weapon)") == 0);
     assert(GraphMarker("Collision_Remove.Node(SHIELD)", "") == 0);
     assert(GraphMarker("MCO_Recovery", "") == attackEnd && GraphMarker("attackStop", "") == attackEnd);
     assert(GraphMarker("Collision_AttackEnd", "") == attackEnd && GraphMarker("MCO_WinOpen", "") == 0);
@@ -52,14 +52,14 @@ int main()
             const float length = 85.f;
             for (int i=0; i<fps/2; ++i) {
                 Point next{tip.x + 2.2f*length*dt,0,0};
-                assert(movement.Advance(tip,next,length,dt) == SweepStep::sample);
+                assert(movement.Advance(tip,next,length,dt,false) == SweepStep::sample);
                 tip = next;
             }
             // A quick reversal or a slow reposition must contribute zero new sections or particles.
             bool released = false;
             for (int i=0; i<fps/5 && !released; ++i) {
                 Point next{tip.x+(slowRecovery ? .06f : -2.2f)*length*dt,0,0};
-                const auto result = movement.Advance(tip,next,length,dt);
+                const auto result = movement.Advance(tip,next,length,dt,false);
                 assert(result != SweepStep::sample);
                 released = result == SweepStep::release;
                 tip = next;
@@ -67,6 +67,23 @@ int main()
             assert(released);
         }
         for (bool power : {false,true}) {
+            // A single animation blend or an impact pause does not end the same swing.
+            constexpr float length = 85.f;
+            SweepMotion movement;
+            Point tip{};
+            for (int i=0; i<fps/5; ++i) {
+                const Point next{tip.x + (3.f*length)*dt,0,0};
+                assert(movement.Advance(tip,next,length,dt,power) == SweepStep::sample);
+                tip = next;
+            }
+            Point blend{tip.x - .18f*length,0,0};
+            assert(movement.Advance(tip,blend,length,dt,power) == SweepStep::hold);
+            assert(movement.Advance(blend,tip,length,dt,power) == SweepStep::sample);
+            for (int i=0; i<static_cast<int>(fps*(power ? .15f : .10f)); ++i)
+                assert(movement.Advance(tip,tip,length,dt,power) == SweepStep::hold);
+            Point resumed{tip.x + (2.f*length)*dt,0,0};
+            assert(movement.Advance(tip,resumed,length,dt,power) == SweepStep::sample);
+
             Ribbon ribbon;
             Motes air;
             air.BeginSwing();
@@ -105,6 +122,23 @@ int main()
         }
     }
     for (bool power : {false, true}) {
+        AttackWindow multiHit;
+        const auto impactStart = GraphMarker("Collision_Add.Node(WEAPON)", "");
+        const auto impactStop = GraphMarker("Collision_Remove.Node(WEAPON)", "");
+        assert(multiHit.Advance(.01f, Phase::draw, false, preHit, power).begin);
+        const auto strike = multiHit.Advance(.11f, Phase::strike, false, weaponSwing | impactStart, power);
+        assert(strike.sample && strike.strikeBegan && !strike.begin);
+        const auto afterImpact = multiHit.Advance(.24f, Phase::strike, false, impactStop | hit, power);
+        assert(afterImpact.sample && !afterImpact.begin);
+        const auto nextImpact = multiHit.Advance(.31f, Phase::strike, false, impactStart, power);
+        assert(nextImpact.sample && !nextImpact.begin);
+        const auto duplicateWindup = multiHit.Advance(.35f, Phase::strike, false, preHit, power);
+        assert(duplicateWindup.sample && !duplicateWindup.begin);
+        const auto lateHit = multiHit.Advance(.39f, Phase::strike, false, hit, power);
+        assert(lateHit.sample && !lateHit.begin);
+        assert(!multiHit.Advance(.47f, Phase::recovery, false, attackEnd, power).sample);
+        assert(multiHit.Advance(.51f, Phase::draw, false, preHit, power).begin);
+
         AttackWindow gate;
         assert(gate.Advance(.01f, Phase::draw, false, preHit, power).begin);
         assert(!gate.Advance(.20f, Phase::strike, false, weaponSwing | collision, power).begin);
@@ -158,7 +192,7 @@ int main()
         for (int i=1;i<=fps;++i) {
             float theta=4.f*i/fps;
             Point next{100*std::cos(theta),0,100*std::sin(theta)};
-            assert(move.Advance(last,next,100,1.f/fps)==SweepStep::sample);
+            assert(move.Advance(last,next,100,1.f/fps,false)==SweepStep::sample);
             last=next;
         }
     }

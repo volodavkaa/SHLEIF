@@ -26,12 +26,13 @@ namespace shleif
         if (equal(tag,"attackstop") || equal(tag,"mco_recovery") || equal(tag,"collision_attackend")) return attackEnd;
         const auto dot = tag.find('.');
         const auto name = tag.substr(0,dot);
-        const bool add = equal(name,"collision_add");
-        if (!add && !equal(name,"collision_remove")) return 0;
+        // Removing one collider ends its damage window. The blade can still be
+        // moving, and a multi-hit animation can add more colliders afterward.
+        if (!equal(name,"collision_add")) return 0;
         if (dot != tag.npos) payload = tag.substr(dot+1);
         while (!payload.empty()) {
             const auto sep = payload.find('|');
-            if (equal(payload.substr(0,sep),"node(weapon)")) return add ? collision : attackEnd;
+            if (equal(payload.substr(0,sep),"node(weapon)")) return collision;
             if (sep == payload.npos) break;
             payload.remove_prefix(sep+1);
         }
@@ -46,7 +47,7 @@ namespace shleif
         return pending | marker;
     }
 
-    struct AttackFrame { bool begin, sample, checkMotion; };
+    struct AttackFrame { bool begin, sample, checkMotion, strikeBegan; };
 
     class AttackWindow
     {
@@ -84,24 +85,26 @@ namespace shleif
             }
             if (graphEnd) pendingWindup_ = false;
             const bool stalePhase = phase == AttackPhase::strike || phase == AttackPhase::recovery;
-            if ((markers & (startMarkers | hit)) == preHit && stalePhase &&
-                (!active_ || (seen_ & preHit))) {
-                // A combo's preHit can arrive while the previous attack still reports
-                // kHit. Its subsequent kDraw and weaponSwing belong to the same stroke.
-                Seal();
+            const bool queuedWindup = (markers & (startMarkers | hit)) == preHit &&
+                stalePhase && (!active_ || (seen_ & preHit));
+            if (queuedWindup) {
+                // Keep drawing the current stroke if kHit still describes it.
                 pendingWindup_ = true;
                 windupUntil_ = now + (power ? .65f : .45f);
-                return {};
+                markers &= ~preHit;
             }
             if (pendingWindup_) {
-                if (phase != AttackPhase::draw && !stateStart &&
-                    !(markers & (weaponSwing | hit | collision))) {
-                    if (now <= windupUntil_) return {};
+                const bool confirmed = !queuedWindup && (phase == AttackPhase::draw || stateStart ||
+                    (markers & weaponSwing) || (!active_ && (markers & (hit | collision))));
+                if (confirmed) {
                     pendingWindup_ = false;
-                    if (phase != AttackPhase::strike) return {};
+                    markers |= preHit;
+                } else if (now > windupUntil_) {
+                    pendingWindup_ = false;
+                    if (!active_ && phase == AttackPhase::strike) markers |= preHit;
+                } else if (!active_ && !graphEnd) {
+                    return {};
                 }
-                pendingWindup_ = false;
-                markers |= preHit;
             }
             if (motionEnded_ && !graphEnd && !freshDraw && !enteredRecovery && !(markers & preHit)) {
                 // A delayed impact or collider for a physically closed stroke
@@ -149,7 +152,8 @@ namespace shleif
                 graceUntil_ = now + (power ? 0.32f : 0.23f);
             }
             checkMotion_ |= phase == AttackPhase::strike || (markers & (weaponSwing | hit | collision)) != 0;
-            return { begin, true, checkMotion_ };
+            const bool strikeBegan = phase == AttackPhase::strike && previous == AttackPhase::draw;
+            return { begin, true, checkMotion_, strikeBegan };
         }
 
     private:
@@ -170,22 +174,35 @@ namespace shleif
     public:
         // Actor-local tip velocity, normalized by blade length, keeps walking and
         // turning in place out of the attack/recovery decision.
-        SweepStep Advance(Point before, Point after, float length, float dt)
+        SweepStep Advance(Point before, Point after, float length, float dt, bool power)
         {
             if (!(length > 0 && dt > 0)) return SweepStep::hold;
             const float inv = 1.f / (length * dt);
             const Point velocity{(after.x-before.x)*inv,(after.y-before.y)*inv,(after.z-before.z)*inv};
             const float speed = std::sqrt(DistanceSquared({},velocity));
             if (travel_ >= .35f && peak_ > 1.0f) {
-                if (speed < std::max(.45f, .18f*peak_)) {
+                if (speed < std::clamp(.18f * peak_, .45f, .90f)) {
+                    reverseFrames_ = 0;
+                    reverseTime_ = reverseTravel_ = 0;
                     slowTime_ += dt;
-                    return slowTime_ >= .055f ? SweepStep::release : SweepStep::hold;
+                    // Impact pauses and charged swings can resume after a short stop.
+                    return slowTime_ >= (power ? .20f : .14f) ? SweepStep::release : SweepStep::hold;
                 }
+                slowTime_ = 0;
                 const float dot = velocity.x*tangent_.x + velocity.y*tangent_.y + velocity.z*tangent_.z;
                 const float magnitude = std::sqrt(DistanceSquared({},tangent_));
-                if (dot < -.30f*speed*magnitude) return SweepStep::release;
+                if (dot < -.30f*speed*magnitude) {
+                    ++reverseFrames_;
+                    reverseTime_ += dt;
+                    reverseTravel_ += speed * dt;
+                    // Freeze the ribbon immediately, but allow a transient reversal.
+                    return reverseFrames_ >= 2 && reverseTime_ >= .04f && reverseTravel_ >= .10f
+                        ? SweepStep::release : SweepStep::hold;
+                }
             }
             slowTime_ = 0;
+            reverseFrames_ = 0;
+            reverseTime_ = reverseTravel_ = 0;
             travel_ += speed*dt;
             peak_ = std::max(speed,peak_);
             tangent_ = Interpolate(tangent_,velocity,1.f-std::exp(-dt/.026f));
@@ -193,7 +210,8 @@ namespace shleif
         }
     private:
         Point tangent_{};
-        float travel_{}, peak_{}, slowTime_{};
+        float travel_{}, peak_{}, slowTime_{}, reverseTime_{}, reverseTravel_{};
+        unsigned reverseFrames_{};
     };
 
     struct Afterglow { float window, sampleTime, opacity; };
