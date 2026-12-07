@@ -1,0 +1,43 @@
+cmake_minimum_required(VERSION 3.24)
+project(SHLEIF VERSION 0.2.2 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(SHLEIF_DEPS "${CMAKE_CURRENT_SOURCE_DIR}/build/deps" CACHE PATH "Local dependency checkouts")
+option(SHLEIF_BUILD_PLUGIN "Build the Skyrim SKSE plugin" ON)
+option(SHLEIF_BUILD_ASSETS "Build the NIF authoring tool" ON)
+
+if(MSVC)
+    # Applies to __FILE__ and std::source_location, including the static libraries.
+    file(TO_NATIVE_PATH "${CMAKE_CURRENT_SOURCE_DIR}" shleif_source_prefix)
+    add_compile_options("/d1trimfile:${shleif_source_prefix}\\")
+    add_link_options("/PDBALTPATH:%_PDB%")
+endif()
+
+if(SHLEIF_BUILD_PLUGIN)
+    set(BUILD_TESTS OFF CACHE BOOL "Disable CommonLib tests")
+    set(ENABLE_SKYRIM_SE ON CACHE BOOL "Build for Skyrim SE 1.5.97" FORCE)
+    set(ENABLE_SKYRIM_AE ON CACHE BOOL "Build for Skyrim AE" FORCE)
+    set(ENABLE_SKYRIM_VR OFF CACHE BOOL "Build for Skyrim VR" FORCE)
+    add_subdirectory("${SHLEIF_DEPS}/CommonLibSSE-NG" CommonLib EXCLUDE_FROM_ALL)
+    include("${SHLEIF_DEPS}/CommonLibSSE-NG/cmake/CommonLibSSE.cmake")
+    add_commonlibsse_plugin(SHLEIF AUTHOR SHLEIF
+        COMPATIBLE_RUNTIMES "1.5.97.0" "1.6.1170.0" "1.6.1179.0" "1.7.104.0"
+        SOURCES src/Plugin.cpp src/PrecisionTrails.cpp)
+    add_subdirectory("${SHLEIF_DEPS}/minhook" minhook EXCLUDE_FROM_ALL)
+    target_link_libraries(SHLEIF PRIVATE minhook)
+    target_compile_definitions(SHLEIF PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+    target_compile_options(SHLEIF PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/utf-8> $<$<CXX_COMPILER_ID:MSVC>:/EHsc>)
+    target_precompile_headers(SHLEIF PRIVATE src/PCH.h)
+    install(TARGETS SHLEIF RUNTIME DESTINATION SKSE/Plugins)
+endif()
+
+if(SHLEIF_BUILD_ASSETS)
+    add_subdirectory("${SHLEIF_DEPS}/nifly" nifly EXCLUDE_FROM_ALL)
+    add_executable(shleif-mesh tools/MakeMesh.cpp)
+    target_link_libraries(shleif-mesh PRIVATE nifly)
+    add_executable(shleif-blade-probe tools/MakeBladeProbe.cpp)
+    target_link_libraries(shleif-blade-probe PRIVATE nifly)
+    add_executable(shleif-motes tools/MakeMotes.cpp)
+    target_link_libraries(shleif-motes PRIVATE nifly)
+endif()
